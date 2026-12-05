@@ -137,7 +137,7 @@ export function Player() {
     const onMove = (e: MouseEvent) => {
       const nx = e.clientX / window.innerWidth - 0.5;
       const ny = e.clientY / window.innerHeight - 0.5;
-      setTilt({ x: -ny * 30, y: nx * 30 });
+      setTilt({ x: -ny * 40, y: nx * 40 });
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("mousemove", onMove);
@@ -195,9 +195,15 @@ export function Player() {
 
       <section
         aria-label="MP3 player"
-        className="glass-panel relative flex w-[330px] flex-col items-center rounded-[44px] p-6 transition-transform duration-150 ease-out"
+        className="ipod-front relative flex w-[330px] flex-col items-center rounded-[44px] p-6 transition-transform duration-150 ease-out"
         style={{ transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`, transformStyle: "preserve-3d" }}
       >
+        {Array.from({ length: 14 }, (_, i) => (
+          <div key={i} aria-hidden className="ipod-slab pointer-events-none absolute inset-0 rounded-[44px]"
+            style={{ transform: `translateZ(${-(i + 1) * 2}px)`, opacity: 1 - i * 0.03 }} />
+        ))}
+        <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[44px]"
+          style={{ background: `radial-gradient(circle at ${50 + tilt.y * 2}% ${50 - tilt.x * 2}%, oklch(1 0 0 / 0.55), transparent 45%)`, transform: "translateZ(1px)" }} />
         <div className="lcd-screen relative h-[230px] w-full overflow-hidden rounded-2xl border-4 border-[var(--glass-edge)]" style={{ transform: "translateZ(30px)" }}>
           <div className="flex items-center justify-between border-b border-[var(--lcd-glow)]/40 px-3 py-1 text-lg">
             <span>{view === "list" ? "Songs" : "Now Playing"}</span>
@@ -234,7 +240,7 @@ export function Player() {
         </div>
 
         <div
-          className="glass-panel relative mt-7 h-[210px] w-[210px] touch-none select-none rounded-full"
+          className="ipod-wheel relative mt-7 h-[210px] w-[210px] touch-none select-none rounded-full"
           style={{ transform: "translateZ(20px)" }}
           onPointerDown={onWheelDown}
           onPointerMove={onWheelMove}
