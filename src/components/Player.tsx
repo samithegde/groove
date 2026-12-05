@@ -1,3 +1,4 @@
+import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Track = { name: string; url: string };
@@ -18,7 +19,9 @@ export function Player() {
   const [volume, setVolume] = useState(0.7);
   const [time, setTime] = useState(0);
   const [dur, setDur] = useState(0);
-  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const [sel, setSel] = useState(0);
+  const [view, setView] = useState<"list" | "now">("list");
+  const wheelAngle = useRef<number | null>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [toast, setToast] = useState("");
 
@@ -66,6 +69,38 @@ export function Player() {
     [tracks.length],
   );
 
+  const scroll = useCallback(
+    (d: number) => {
+      setView("list");
+      setSel((s) => Math.max(0, Math.min(tracks.length - 1, s + d)));
+    },
+    [tracks.length],
+  );
+
+  const select = useCallback(() => {
+    if (view === "now" || !tracks.length) { if (!tracks.length) fileRef.current?.click(); else toggle(); return; }
+    if (sel === idx && audioRef.current?.src) { void play(); } else { setIdx(sel); setTimeout(() => void play(), 0); }
+    setView("now");
+  }, [view, tracks.length, sel, idx, play, toggle]);
+
+  useEffect(() => {
+    document.getElementById(`track-${sel}`)?.scrollIntoView({ block: "nearest" });
+  }, [sel, view]);
+
+  const onWheelMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (wheelAngle.current === null) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const a = (Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180) / Math.PI;
+    let d = a - wheelAngle.current;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    if (Math.abs(d) > 25) { scroll(d > 0 ? 1 : -1); wheelAngle.current = a; }
+  };
+  const onWheelDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    wheelAngle.current = (Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180) / Math.PI;
+  };
+
   // load track on index change
   useEffect(() => {
     const a = audioRef.current;
@@ -87,12 +122,11 @@ export function Player() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      const step = 30;
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
-      if (k === "w") setPos((p) => ({ ...p, y: p.y - step }));
-      else if (k === "s") setPos((p) => ({ ...p, y: p.y + step }));
-      else if (k === "a") setPos((p) => ({ ...p, x: p.x - step }));
-      else if (k === "d") setPos((p) => ({ ...p, x: p.x + step }));
+      if (k === "w") scroll(-1);
+      else if (k === "s") scroll(1);
+      else if (k === "a") setView("list");
+      else if (k === "d") select();
       else if (k === "m") setMuted((m) => (flash(m ? "SOUND ON" : "MUTED"), !m));
       else if (k === "k") toggle();
       else if (k === "arrowup") setVolume((v) => { const n = Math.min(1, +(v + 0.1).toFixed(2)); flash(`VOL ${Math.round(n * 100)}`); return n; });
@@ -111,7 +145,7 @@ export function Player() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("mousemove", onMove);
     };
-  }, [toggle, go]);
+  }, [toggle, go, scroll, select]);
 
   // visualizer
   useEffect(() => {
@@ -161,63 +195,68 @@ export function Player() {
 
       <section
         aria-label="MP3 player"
-        className="glass-panel relative w-[380px] rounded-[48px] p-6 transition-transform duration-150 ease-out"
-        style={{
-          transform: `translate(${pos.x}px, ${pos.y}px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
-          transformStyle: "preserve-3d",
-        }}
+        className="glass-panel relative flex w-[330px] flex-col items-center rounded-[44px] p-6 transition-transform duration-150 ease-out"
+        style={{ transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`, transformStyle: "preserve-3d" }}
       >
-        <div className="mb-3 flex items-center justify-between px-2 text-xs font-extrabold tracking-[0.3em] text-primary">
-          <span>GLASS·TUNES</span><span>2000</span>
-        </div>
-
-        <div className="lcd-screen relative overflow-hidden rounded-3xl border-4 border-[var(--glass-edge)] p-4" style={{ transform: "translateZ(30px)" }}>
-          <div className="flex justify-between text-lg">
-            <span>{playing ? "▶ PLAY" : "❚❚ PAUSE"}</span>
-            <span>{muted ? "MUTE" : `VOL ${Math.round(volume * 100)}`}</span>
+        <div className="lcd-screen relative h-[230px] w-full overflow-hidden rounded-2xl border-4 border-[var(--glass-edge)]" style={{ transform: "translateZ(30px)" }}>
+          <div className="flex items-center justify-between border-b border-[var(--lcd-glow)]/40 px-3 py-1 text-lg">
+            <span>{view === "list" ? "Songs" : "Now Playing"}</span>
+            <span>{playing ? "▶" : "❚❚"} {muted ? "MUTE" : `${Math.round(volume * 100)}%`}</span>
           </div>
-          <div className="my-2 h-7 overflow-hidden whitespace-nowrap text-2xl">
-            <div className="marquee inline-block">
-              {current ? `${String(idx + 1).padStart(2, "0")}. ${current.name}` : "INSERT MP3 TO BEGIN ✦"}
+          {view === "list" ? (
+            <ul className="h-[190px] overflow-y-auto text-xl">
+              {tracks.length === 0 && <li className="px-3 py-2">Press D or click the center to add MP3s ✦</li>}
+              {tracks.map((t, i) => (
+                <li key={t.url} id={`track-${i}`}>
+                  <button
+                    onClick={() => { setSel(i); setIdx(i); setView("now"); setTimeout(() => void play(), 0); }}
+                    className={`flex w-full justify-between gap-2 px-3 py-0.5 text-left ${i === sel ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
+                  >
+                    <span className="truncate">{t.name}</span>
+                    <span>{i === idx && playing ? "♪" : "›"}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="px-3 pt-1">
+              <div className="text-center text-base">{idx + 1} of {tracks.length}</div>
+              <div className="h-7 overflow-hidden whitespace-nowrap text-2xl"><div className="marquee inline-block">{current?.name ?? "—"}</div></div>
+              <canvas ref={canvasRef} width={260} height={70} className="h-[70px] w-full" />
+              <input aria-label="Seek" type="range" min={0} max={dur || 0} step={0.1} value={time}
+                onChange={(e) => { if (audioRef.current) audioRef.current.currentTime = +e.target.value; }}
+                className="w-full accent-[var(--lcd-glow)]" />
+              <div className="flex justify-between text-lg"><span>{fmt(time)}</span><span>-{fmt(dur - time)}</span></div>
             </div>
-          </div>
-          <canvas ref={canvasRef} width={300} height={70} className="h-[70px] w-full" />
-          <input
-            aria-label="Seek"
-            type="range" min={0} max={dur || 0} step={0.1} value={time}
-            onChange={(e) => { if (audioRef.current) audioRef.current.currentTime = +e.target.value; }}
-            className="mt-2 w-full accent-[var(--lcd-glow)]"
-          />
-          <div className="flex justify-between text-lg"><span>{fmt(time)}</span><span>{fmt(dur)}</span></div>
+          )}
+          {view === "list" && <canvas ref={canvasRef} width={1} height={1} className="hidden" />}
           {toast && <div className="absolute inset-0 flex items-center justify-center bg-[var(--lcd)]/80 text-4xl">{toast}</div>}
         </div>
 
-        <div className="mt-6 flex items-center justify-center gap-4" style={{ transform: "translateZ(20px)" }}>
-          <button aria-label="Previous" onClick={() => go(-1)} className="aqua-btn h-14 w-14 rounded-full text-xl">⏮</button>
-          <button aria-label={playing ? "Pause" : "Play"} onClick={toggle} className="aqua-btn h-20 w-20 rounded-full text-3xl">{playing ? "❚❚" : "▶"}</button>
-          <button aria-label="Next" onClick={() => go(1)} className="aqua-btn h-14 w-14 rounded-full text-xl">⏭</button>
+        <div
+          className="glass-panel relative mt-7 h-[210px] w-[210px] touch-none select-none rounded-full"
+          style={{ transform: "translateZ(20px)" }}
+          onPointerDown={onWheelDown}
+          onPointerMove={onWheelMove}
+          onPointerUp={() => (wheelAngle.current = null)}
+          onPointerLeave={() => (wheelAngle.current = null)}
+          onWheel={(e) => scroll(e.deltaY > 0 ? 1 : -1)}
+        >
+          <button aria-label="Menu" onClick={() => setView("list")} className="absolute left-1/2 top-3 -translate-x-1/2 px-3 text-xs font-extrabold tracking-widest text-primary">MENU</button>
+          <button aria-label="Previous" onClick={() => go(-1)} className="absolute left-3 top-1/2 -translate-y-1/2 px-2 text-lg text-primary">⏮</button>
+          <button aria-label="Next" onClick={() => go(1)} className="absolute right-3 top-1/2 -translate-y-1/2 px-2 text-lg text-primary">⏭</button>
+          <button aria-label={playing ? "Pause" : "Play"} onClick={toggle} className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 text-lg text-primary">▶❚❚</button>
+          <button aria-label="Select" onPointerDown={(e) => e.stopPropagation()} onClick={select} className="aqua-btn absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-full" />
         </div>
 
-        <div className="mt-5 flex gap-3">
+        <div className="mt-5 flex w-full gap-2">
           <button onClick={() => fileRef.current?.click()} className="aqua-btn flex-1 rounded-full py-2 text-xs font-extrabold tracking-widest">+ ADD MP3s</button>
-          <button aria-label={muted ? "Unmute" : "Mute"} onClick={() => setMuted((m) => !m)} className="aqua-btn rounded-full px-4 text-xs font-extrabold">{muted ? "🔇" : "🔊"}</button>
+          <button aria-label={muted ? "Unmute" : "Mute"} onClick={() => setMuted((m) => !m)} className="aqua-btn rounded-full px-4 text-xs">{muted ? "🔇" : "🔊"}</button>
         </div>
         <input ref={fileRef} type="file" accept=".mp3,audio/mpeg" multiple hidden onChange={(e) => onFiles(e.target.files)} />
 
-        {tracks.length > 0 && (
-          <ol className="mt-4 max-h-40 overflow-y-auto rounded-2xl glass-panel p-2 text-xs">
-            {tracks.map((t, i) => (
-              <li key={t.url}>
-                <button onClick={() => setIdx(i)} className={`w-full truncate rounded-xl px-3 py-1.5 text-left ${i === idx ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-background/40"}`}>
-                  {i + 1}. {t.name}
-                </button>
-              </li>
-            ))}
-          </ol>
-        )}
-
-        <p className="mt-4 text-center text-[10px] leading-relaxed tracking-wider text-muted-foreground">
-          WASD move · K play/pause · M mute · ↑↓ volume · ←→ skip · mouse tilts
+        <p className="mt-3 text-center text-[10px] leading-relaxed tracking-wider text-muted-foreground">
+          W/S scroll · D select · A menu · K pause · M mute · ↑↓ vol · ←→ skip · spin the wheel
         </p>
 
         <audio
