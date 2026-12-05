@@ -80,7 +80,7 @@
   --card-foreground: oklch(0.129 0.042 264.695);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
+  --primary: oklch(0.55 0.18 260);
   --primary-foreground: oklch(0.984 0.003 247.858);
   --secondary: oklch(0.968 0.007 247.896);
   --secondary-foreground: oklch(0.208 0.042 265.755);
@@ -154,3 +154,40 @@
     color: var(--color-foreground);
   }
 }
+
+:root {
+  --font-display: "Orbitron", system-ui, sans-serif;
+  --font-mono: "VT323", monospace;
+  --sky-1: oklch(0.86 0.09 230);
+  --sky-2: oklch(0.82 0.12 300);
+  --sky-3: oklch(0.9 0.08 170);
+  --glass: oklch(1 0 0 / 0.22);
+  --glass-edge: oklch(1 0 0 / 0.6);
+  --chrome: linear-gradient(160deg, oklch(0.98 0.01 240), oklch(0.78 0.03 250) 45%, oklch(0.95 0.02 220) 55%, oklch(0.7 0.04 260));
+  --lcd: oklch(0.32 0.08 200);
+  --lcd-glow: oklch(0.9 0.17 170);
+  --aqua: linear-gradient(180deg, oklch(0.9 0.1 220), oklch(0.62 0.17 245) 50%, oklch(0.72 0.15 230));
+}
+body { background: radial-gradient(circle at 20% 20%, var(--sky-3), transparent 40%), radial-gradient(circle at 80% 30%, var(--sky-2), transparent 45%), linear-gradient(135deg, var(--sky-1), var(--sky-2)); min-height: 100vh; font-family: var(--font-display); }
+@utility glass-panel {
+  background: linear-gradient(160deg, oklch(1 0 0 / 0.45), oklch(1 0 0 / 0.12));
+  backdrop-filter: blur(18px) saturate(1.6);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 2px 1px oklch(1 0 0 / 0.8), inset 0 -10px 30px oklch(0.6 0.15 260 / 0.25), 0 30px 60px -20px oklch(0.35 0.12 270 / 0.5);
+}
+@utility aqua-btn {
+  background: var(--aqua);
+  border: 1px solid oklch(1 0 0 / 0.7);
+  box-shadow: inset 0 1px 1px oklch(1 0 0 / 0.9), 0 4px 10px oklch(0.4 0.15 250 / 0.4);
+  color: oklch(0.99 0 0);
+  &:active { transform: scale(0.94); }
+}
+@utility lcd-screen {
+  background: radial-gradient(ellipse at 30% 0%, oklch(0.45 0.1 200), var(--lcd));
+  color: var(--lcd-glow);
+  text-shadow: 0 0 6px var(--lcd-glow);
+  font-family: var(--font-mono);
+  box-shadow: inset 0 0 20px oklch(0 0 0 / 0.6);
+}
+@keyframes marquee { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
+@utility marquee { animation: marquee 10s linear infinite; }
