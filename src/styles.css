@@ -167,6 +167,7 @@
   --lcd: oklch(0.32 0.08 200);
   --lcd-glow: oklch(0.9 0.17 170);
   --aqua: linear-gradient(180deg, oklch(0.9 0.1 220), oklch(0.62 0.17 245) 50%, oklch(0.72 0.15 230));
+  --cursor-glow: oklch(0.92 0.14 175);
 }
 body { background: radial-gradient(circle at 20% 20%, var(--sky-3), transparent 40%), radial-gradient(circle at 80% 30%, var(--sky-2), transparent 45%), linear-gradient(135deg, var(--sky-1), var(--sky-2)); min-height: 100vh; font-family: var(--font-display); }
 @utility glass-panel {
