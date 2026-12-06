@@ -27,7 +27,8 @@ export function Player() {
   const [time, setTime] = useState(0);
   const [dur, setDur] = useState(0);
   const [sel, setSel] = useState(0);
-  const [view, setView] = useState<"list" | "now">("list");
+  const [themeSel, setThemeSel] = useState(0);
+  const [view, setView] = useState<"list" | "now" | "themes">("list");
   const wheelAngle = useRef<number | null>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [toast, setToast] = useState("");
@@ -42,14 +43,14 @@ export function Player() {
     }
   }, []);
 
-  const chooseTheme = (next: Theme) => {
+  const chooseTheme = useCallback((next: Theme) => {
     setTheme(next);
     try {
       window.localStorage.setItem("glass-tunes-theme", next);
     } catch {
       // Theme selection remains available for this session.
     }
-  };
+  }, []);
 
   const flash = (t: string) => {
     setToast(t);
@@ -95,23 +96,40 @@ export function Player() {
     [tracks.length],
   );
 
+  const openThemes = useCallback(() => {
+    setThemeSel(Math.max(0, THEME_OPTIONS.findIndex((option) => option.id === theme)));
+    setView("themes");
+  }, [theme]);
+
   const scroll = useCallback(
     (d: number) => {
+      if (view === "themes") {
+        setThemeSel((s) => Math.max(0, Math.min(THEME_OPTIONS.length - 1, s + d)));
+        return;
+      }
       setView("list");
-      setSel((s) => Math.max(0, Math.min(tracks.length - 1, s + d)));
+      setSel((s) => Math.max(0, Math.min(tracks.length, s + d)));
     },
-    [tracks.length],
+    [tracks.length, view],
   );
 
   const select = useCallback(() => {
-    if (view === "now" || !tracks.length) { if (!tracks.length) fileRef.current?.click(); else toggle(); return; }
+    if (view === "themes") {
+      const next = THEME_OPTIONS[themeSel];
+      if (next) chooseTheme(next.id);
+      return;
+    }
+    if (view === "now") { toggle(); return; }
+    if (sel === tracks.length) { openThemes(); return; }
+    if (!tracks.length) return;
     if (sel === idx && audioRef.current?.src) { void play(); } else { setIdx(sel); setTimeout(() => void play(), 0); }
     setView("now");
-  }, [view, tracks.length, sel, idx, play, toggle]);
+  }, [view, tracks.length, sel, idx, play, toggle, themeSel, chooseTheme, openThemes]);
 
   useEffect(() => {
-    document.getElementById(`track-${sel}`)?.scrollIntoView({ block: "nearest" });
-  }, [sel, view]);
+    const id = view === "themes" ? `theme-${themeSel}` : `track-${sel}`;
+    document.getElementById(id)?.scrollIntoView({ block: "nearest" });
+  }, [sel, themeSel, view]);
 
   const onWheelMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (wheelAngle.current === null) return;
@@ -211,28 +229,12 @@ export function Player() {
 
   return (
     <main
-      className="player-stage relative flex min-h-screen flex-col items-center justify-center gap-5 overflow-hidden p-6"
+      className="player-stage relative flex min-h-screen items-center justify-center overflow-hidden p-6"
       data-theme={theme}
       style={{ perspective: "1200px" }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => { e.preventDefault(); onFiles(e.dataTransfer.files); }}
     >
-      <div className="theme-picker glass-panel relative z-20" role="group" aria-label="Player theme">
-        <span className="theme-picker-label">THEME</span>
-        {THEME_OPTIONS.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            data-theme-choice={option.id}
-            aria-pressed={theme === option.id}
-            onClick={() => chooseTheme(option.id)}
-            className={`theme-choice ${theme === option.id ? "is-active" : ""}`}
-          >
-            <span aria-hidden className="theme-swatch" />
-            {option.label}
-          </button>
-        ))}
-      </div>
       <div aria-hidden className="pointer-events-none absolute -left-20 top-10 h-72 w-72 rounded-full glass-panel opacity-60" />
       <div aria-hidden className="pointer-events-none absolute bottom-10 right-10 h-48 w-48 rounded-full glass-panel opacity-50" />
 
@@ -245,16 +247,22 @@ export function Player() {
           <div key={i} aria-hidden className="ipod-slab pointer-events-none absolute inset-0 rounded-[44px]"
             style={{ transform: `translateZ(${-(i + 1) * 2}px)`, opacity: 1 - i * 0.03 }} />
         ))}
-        <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[44px]"
+        <div aria-hidden className="ipod-glare pointer-events-none absolute inset-0 rounded-[44px]"
           style={{ background: `radial-gradient(circle at ${50 + tilt.y * 2}% ${50 - tilt.x * 2}%, oklch(1 0 0 / 0.55), transparent 45%)`, transform: "translateZ(1px)" }} />
+        {theme !== "y2k" && (
+          <div className="device-detail relative z-10 flex w-full items-center justify-between" aria-hidden>
+            <span>{theme === "midnight" ? "DIGITAL MP3" : "PORTABLE STEREO"}</span>
+            <span className="device-detail-lines" />
+          </div>
+        )}
         <div className="lcd-screen relative h-[230px] w-full overflow-hidden rounded-2xl border-4 border-[var(--glass-edge)]" style={{ transform: "translateZ(30px)" }}>
           <div className="flex items-center justify-between border-b border-[var(--lcd-glow)]/40 px-3 py-1 text-lg">
-            <span>{view === "list" ? "Songs" : "Now Playing"}</span>
+            <span>{view === "list" ? "Songs" : view === "themes" ? "Themes" : "Now Playing"}</span>
             <span>{playing ? "▶" : "❚❚"} {muted ? "MUTE" : `${Math.round(volume * 100)}%`}</span>
           </div>
           {view === "list" ? (
             <ul className="h-[190px] overflow-y-auto text-xl">
-              {tracks.length === 0 && <li className="px-3 py-2">Press D or click the center to add MP3s ✦</li>}
+              {tracks.length === 0 && <li className="px-3 py-2">Add MP3s below, or choose Themes ✦</li>}
               {tracks.map((t, i) => (
                 <li key={t.url} id={`track-${i}`}>
                   <button
@@ -266,6 +274,32 @@ export function Player() {
                   </button>
                 </li>
               ))}
+              <li id={`track-${tracks.length}`}>
+                <button
+                  onClick={openThemes}
+                  className={`flex w-full justify-between gap-2 px-3 py-0.5 text-left ${sel === tracks.length ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
+                >
+                  <span>Themes</span>
+                  <span aria-hidden>›</span>
+                </button>
+              </li>
+            </ul>
+          ) : view === "themes" ? (
+            <ul className="h-[190px] overflow-y-auto pt-2 text-xl" aria-label="Player themes">
+              {THEME_OPTIONS.map((option, i) => (
+                <li key={option.id} id={`theme-${i}`}>
+                  <button
+                    data-theme-choice={option.id}
+                    aria-pressed={theme === option.id}
+                    onClick={() => { setThemeSel(i); chooseTheme(option.id); }}
+                    className={`flex w-full justify-between gap-2 px-3 py-2 text-left ${i === themeSel ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
+                  >
+                    <span>{option.label}</span>
+                    <span aria-hidden>{theme === option.id ? "●" : "›"}</span>
+                  </button>
+                </li>
+              ))}
+              <li className="px-3 pt-3 text-center text-base">D select · A back</li>
             </ul>
           ) : (
             <div className="px-3 pt-1">
@@ -278,7 +312,7 @@ export function Player() {
               <div className="flex justify-between text-lg"><span>{fmt(time)}</span><span>-{fmt(dur - time)}</span></div>
             </div>
           )}
-          {view === "list" && <canvas ref={canvasRef} width={1} height={1} className="hidden" />}
+          {view !== "now" && <canvas ref={canvasRef} width={1} height={1} className="hidden" />}
           {toast && <div className="absolute inset-0 flex items-center justify-center bg-[var(--lcd)]/80 text-4xl">{toast}</div>}
         </div>
 
@@ -298,7 +332,7 @@ export function Player() {
           <button aria-label="Select" onPointerDown={(e) => e.stopPropagation()} onClick={select} className="aqua-btn absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-full" />
         </div>
 
-        <div className="mt-5 flex w-full gap-2">
+        <div className="player-actions mt-5 flex w-full gap-2">
           <button onClick={() => fileRef.current?.click()} className="aqua-btn flex-1 rounded-full py-2 text-xs font-extrabold tracking-widest">+ ADD MP3s</button>
           <button aria-label={muted ? "Unmute" : "Mute"} onClick={() => setMuted((m) => !m)} className="aqua-btn rounded-full px-4 text-xs">{muted ? "🔇" : "🔊"}</button>
         </div>
