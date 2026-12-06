@@ -2,6 +2,13 @@ import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Track = { name: string; url: string };
+type Theme = "y2k" | "midnight" | "walkman";
+
+const THEME_OPTIONS: Array<{ id: Theme; label: string }> = [
+  { id: "y2k", label: "Y2K Glass" },
+  { id: "midnight", label: "Black / Red" },
+  { id: "walkman", label: "80s Walkman" },
+];
 
 const fmt = (s: number) =>
   Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "0:00";
@@ -24,6 +31,25 @@ export function Player() {
   const wheelAngle = useRef<number | null>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [toast, setToast] = useState("");
+  const [theme, setTheme] = useState<Theme>("y2k");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("glass-tunes-theme");
+      if (saved === "y2k" || saved === "midnight" || saved === "walkman") setTheme(saved);
+    } catch {
+      // The player still works when storage is unavailable.
+    }
+  }, []);
+
+  const chooseTheme = (next: Theme) => {
+    setTheme(next);
+    try {
+      window.localStorage.setItem("glass-tunes-theme", next);
+    } catch {
+      // Theme selection remains available for this session.
+    }
+  };
 
   const flash = (t: string) => {
     setToast(t);
@@ -185,11 +211,28 @@ export function Player() {
 
   return (
     <main
-      className="relative flex min-h-screen items-center justify-center overflow-hidden p-6"
+      className="player-stage relative flex min-h-screen flex-col items-center justify-center gap-5 overflow-hidden p-6"
+      data-theme={theme}
       style={{ perspective: "1200px" }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => { e.preventDefault(); onFiles(e.dataTransfer.files); }}
     >
+      <div className="theme-picker glass-panel relative z-20" role="group" aria-label="Player theme">
+        <span className="theme-picker-label">THEME</span>
+        {THEME_OPTIONS.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            data-theme-choice={option.id}
+            aria-pressed={theme === option.id}
+            onClick={() => chooseTheme(option.id)}
+            className={`theme-choice ${theme === option.id ? "is-active" : ""}`}
+          >
+            <span aria-hidden className="theme-swatch" />
+            {option.label}
+          </button>
+        ))}
+      </div>
       <div aria-hidden className="pointer-events-none absolute -left-20 top-10 h-72 w-72 rounded-full glass-panel opacity-60" />
       <div aria-hidden className="pointer-events-none absolute bottom-10 right-10 h-48 w-48 rounded-full glass-panel opacity-50" />
 
