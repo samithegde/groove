@@ -289,6 +289,106 @@ body { background: radial-gradient(circle at 20% 20%, var(--sky-3), transparent 
   box-shadow: inset 0 0 20px oklch(0.12 0.03 65 / 0.7);
 }
 
+.device-detail {
+  display: none;
+}
+
+/* Modern black/red: slim angular slab with a red accent rail */
+.player-stage[data-theme="midnight"] .ipod-front,
+.player-stage[data-theme="midnight"] .ipod-slab,
+.player-stage[data-theme="midnight"] .ipod-glare {
+  border-radius: 18px;
+}
+
+.player-stage[data-theme="midnight"] .ipod-front {
+  width: 310px;
+  padding-top: 18px;
+  border-left: 4px solid oklch(0.6 0.24 25);
+}
+
+.player-stage[data-theme="midnight"] .lcd-screen {
+  border-radius: 6px;
+  border-color: oklch(0.25 0.03 25);
+}
+
+.player-stage[data-theme="midnight"] .ipod-wheel {
+  border-radius: 28px;
+  width: 190px;
+  height: 190px;
+}
+
+.player-stage[data-theme="midnight"] .ipod-wheel .aqua-btn {
+  border-radius: 14px;
+}
+
+.player-stage[data-theme="midnight"] .player-actions .aqua-btn {
+  border-radius: 6px;
+}
+
+.player-stage[data-theme="midnight"] .device-detail,
+.player-stage[data-theme="walkman"] .device-detail {
+  display: flex;
+  margin-bottom: 10px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  color: var(--primary);
+  transform: translateZ(25px);
+}
+
+.device-detail-lines {
+  width: 70px;
+  height: 8px;
+  background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 6px);
+  opacity: 0.7;
+}
+
+/* 80s Walkman: wide boxy cassette body with tape window and orange keys */
+.player-stage[data-theme="walkman"] .ipod-front {
+  width: 380px;
+  padding: 18px 22px 20px;
+  border-radius: 12px;
+}
+
+.player-stage[data-theme="walkman"] .ipod-slab,
+.player-stage[data-theme="walkman"] .ipod-glare {
+  border-radius: 12px;
+}
+
+.player-stage[data-theme="walkman"] .device-detail {
+  color: oklch(0.3 0.03 70);
+  border-bottom: 3px solid oklch(0.65 0.19 55);
+  padding-bottom: 6px;
+}
+
+.player-stage[data-theme="walkman"] .lcd-screen {
+  height: 190px;
+  border: 6px solid oklch(0.35 0.02 70);
+  border-radius: 4px;
+}
+
+.player-stage[data-theme="walkman"] .lcd-screen ul {
+  height: 150px;
+}
+
+.player-stage[data-theme="walkman"] .ipod-wheel {
+  width: 100%;
+  height: 150px;
+  margin-top: 18px;
+  border-radius: 8px;
+  background: repeating-linear-gradient(0deg, oklch(0.55 0.025 75) 0 2px, oklch(0.62 0.025 75) 2px 5px);
+}
+
+.player-stage[data-theme="walkman"] .ipod-wheel .aqua-btn {
+  width: 100px;
+  height: 50px;
+  border-radius: 6px;
+}
+
+.player-stage[data-theme="walkman"] .player-actions .aqua-btn {
+  border-radius: 4px;
+}
+
 .theme-picker {
   display: flex;
   flex-wrap: wrap;
