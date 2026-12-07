@@ -511,3 +511,26 @@ body { background: radial-gradient(circle at 20% 20%, var(--sky-3), transparent 
     text-align: center;
   }
 }
+
+/*
+ * Fullscreen. Native fullscreen (desktop, Android) and the in-page fallback
+ * (iOS Safari has no element Fullscreen API) share this one layout: the stage
+ * is pinned to the viewport so the mobile address bar can never push it.
+ */
+.player-stage.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding:
+    max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+}
+
+:fullscreen {
+  background: var(--stage-background);
+}

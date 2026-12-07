@@ -1,6 +1,8 @@
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { enterFullscreen, exitFullscreen, fullscreenActive } from "@/lib/fullscreen";
+
 type Track = { name: string; url: string };
 type Theme = "y2k" | "midnight" | "walkman";
 
@@ -33,6 +35,7 @@ export function Player() {
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [toast, setToast] = useState("");
   const [theme, setTheme] = useState<Theme>("y2k");
+  const [full, setFull] = useState(false);
 
   useEffect(() => {
     try {
@@ -50,6 +53,34 @@ export function Player() {
     } catch {
       // Theme selection remains available for this session.
     }
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    if (fullscreenActive()) {
+      await exitFullscreen();
+      setFull(false);
+      flash("FULLSCREEN OFF");
+      return;
+    }
+    if (full) {
+      setFull(false);
+      flash("FULLSCREEN OFF");
+      return;
+    }
+    // False on iOS Safari, where the in-page full-viewport mode takes over.
+    await enterFullscreen();
+    setFull(true);
+    flash("FULLSCREEN ON");
+  }, [full]);
+
+  useEffect(() => {
+    const sync = () => setFull(fullscreenActive());
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("webkitfullscreenchange", sync);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      document.removeEventListener("webkitfullscreenchange", sync);
+    };
   }, []);
 
   const flash = (t: string) => {
@@ -108,7 +139,7 @@ export function Player() {
         return;
       }
       setView("list");
-      setSel((s) => Math.max(0, Math.min(tracks.length, s + d)));
+      setSel((s) => Math.max(0, Math.min(tracks.length + 1, s + d)));
     },
     [tracks.length, view],
   );
@@ -121,10 +152,11 @@ export function Player() {
     }
     if (view === "now") { toggle(); return; }
     if (sel === tracks.length) { openThemes(); return; }
+    if (sel === tracks.length + 1) { void toggleFullscreen(); return; }
     if (!tracks.length) return;
     if (sel === idx && audioRef.current?.src) { void play(); } else { setIdx(sel); setTimeout(() => void play(), 0); }
     setView("now");
-  }, [view, tracks.length, sel, idx, play, toggle, themeSel, chooseTheme, openThemes]);
+  }, [view, tracks.length, sel, idx, play, toggle, themeSel, chooseTheme, openThemes, toggleFullscreen]);
 
   useEffect(() => {
     const id = view === "themes" ? `theme-${themeSel}` : `track-${sel}`;
@@ -229,7 +261,7 @@ export function Player() {
 
   return (
     <main
-      className="player-stage relative flex min-h-screen items-center justify-center overflow-hidden p-6"
+      className={`player-stage relative flex min-h-screen items-center justify-center overflow-hidden p-6${full ? " is-fullscreen" : ""}`}
       data-theme={theme}
       style={{ perspective: "1200px" }}
       onDragOver={(e) => e.preventDefault()}
@@ -262,7 +294,7 @@ export function Player() {
           </div>
           {view === "list" ? (
             <ul className="h-[190px] overflow-y-auto text-xl">
-              {tracks.length === 0 && <li className="px-3 py-2">Add MP3s below, or choose Themes ✦</li>}
+              {tracks.length === 0 && <li className="px-3 py-2">Add MP3s below · Themes · Fullscreen ✦</li>}
               {tracks.map((t, i) => (
                 <li key={t.url} id={`track-${i}`}>
                   <button
@@ -281,6 +313,16 @@ export function Player() {
                 >
                   <span>Themes</span>
                   <span aria-hidden>›</span>
+                </button>
+              </li>
+              <li id={`track-${tracks.length + 1}`}>
+                <button
+                  aria-pressed={full}
+                  onClick={() => { setSel(tracks.length + 1); void toggleFullscreen(); }}
+                  className={`flex w-full justify-between gap-2 px-3 py-0.5 text-left ${sel === tracks.length + 1 ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
+                >
+                  <span>{full ? "Exit Fullscreen" : "Fullscreen"}</span>
+                  <span aria-hidden>{full ? "●" : "›"}</span>
                 </button>
               </li>
             </ul>

@@ -6,3 +6,4 @@
 - [x] Move theme selection into the player screen with mouse and WASD support.
 - [x] Give black/red and Walkman themes distinct physical designs without changing Y2K.
 - [x] Recheck the mobile layout, theme controls, and MP3 playback.
+- [x] Add a fullscreen toggle to the player's on-screen menu, working on mobile.
