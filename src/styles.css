@@ -534,3 +534,24 @@ body { background: radial-gradient(circle at 20% 20%, var(--sky-3), transparent 
 :fullscreen {
   background: var(--stage-background);
 }
+
+/* In fullscreen the device itself stretches to the screen's dimensions. */
+.player-stage.is-fullscreen .ipod-front {
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  max-height: none !important;
+  border-radius: 28px;
+}
+.player-stage.is-fullscreen .ipod-front .lcd-screen {
+  flex: 1 1 auto;
+  height: auto !important;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.player-stage.is-fullscreen .ipod-front .lcd-screen > :not(:first-child) {
+  flex: 1 1 auto;
+  height: auto !important;
+  min-height: 0;
+}
