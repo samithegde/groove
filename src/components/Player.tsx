@@ -138,10 +138,10 @@ export function Player() {
         setThemeSel((s) => Math.max(0, Math.min(THEME_OPTIONS.length - 1, s + d)));
         return;
       }
-      setView("list");
+      if (view === "now") { setView("list"); setSel(Math.min(idx, tracks.length + 1)); return; }
       setSel((s) => Math.max(0, Math.min(tracks.length + 1, s + d)));
     },
-    [tracks.length, view],
+    [tracks.length, view, idx],
   );
 
   const select = useCallback(() => {
@@ -197,14 +197,19 @@ export function Player() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       const k = e.key.toLowerCase();
+      if ((k === "d" || k === "enter" || k === "k" || k === " " || k === "m") && e.repeat) return;
+      if (k === "enter" || k === " ") e.preventDefault();
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
       if (k === "w") scroll(-1);
       else if (k === "s") scroll(1);
-      else if (k === "a") setView("list");
-      else if (k === "d") select();
+      else if (k === "a" || k === "escape" || k === "backspace") setView("list");
+      else if (k === "d" || k === "enter") select();
       else if (k === "m") setMuted((m) => (flash(m ? "SOUND ON" : "MUTED"), !m));
-      else if (k === "k") toggle();
+      else if (k === "k" || k === " ") toggle();
       else if (k === "arrowup") setVolume((v) => { const n = Math.min(1, +(v + 0.1).toFixed(2)); flash(`VOL ${Math.round(n * 100)}`); return n; });
       else if (k === "arrowdown") setVolume((v) => { const n = Math.max(0, +(v - 0.1).toFixed(2)); flash(`VOL ${Math.round(n * 100)}`); return n; });
       else if (k === "arrowright") { go(1); flash("NEXT >>"); }
@@ -381,7 +386,7 @@ export function Player() {
         <input ref={fileRef} type="file" accept=".mp3,audio/mpeg" multiple hidden onChange={(e) => onFiles(e.target.files)} />
 
         <p className="mt-3 text-center text-[10px] leading-relaxed tracking-wider text-muted-foreground">
-          W/S scroll · D select · A menu · K pause · M mute · ↑↓ vol · ←→ skip · spin the wheel
+          W/S scroll · D or Enter select · A or Esc back · K or Space pause · M mute · ↑↓ vol · ←→ skip · spin the wheel
         </p>
 
         <audio
