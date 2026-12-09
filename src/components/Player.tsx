@@ -299,7 +299,7 @@ export function Player() {
           </div>
           {view === "list" ? (
             <ul className="h-[190px] overflow-y-auto text-xl">
-              {tracks.length === 0 && <li className="px-3 py-2">Add MP3s below · Themes · Fullscreen ✦</li>}
+              {tracks.length === 0 && <li className="px-3 py-2">Add MP3s below the player ✦</li>}
               {tracks.map((t, i) => (
                 <li key={t.url} id={`track-${i}`}>
                   <button
@@ -379,10 +379,6 @@ export function Player() {
           <button aria-label="Select" onPointerDown={(e) => e.stopPropagation()} onClick={select} className="aqua-btn absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-full" />
         </div>
 
-        <div className="player-actions mt-5 flex w-full gap-2">
-          <button onClick={() => fileRef.current?.click()} className="aqua-btn flex-1 rounded-full py-2 text-xs font-extrabold tracking-widest">+ ADD MP3s</button>
-          <button aria-label={muted ? "Unmute" : "Mute"} onClick={() => setMuted((m) => !m)} className="aqua-btn rounded-full px-4 text-xs">{muted ? "🔇" : "🔊"}</button>
-        </div>
         <input ref={fileRef} type="file" accept=".mp3,audio/mpeg" multiple hidden onChange={(e) => onFiles(e.target.files)} />
 
         <p className="mt-3 text-center text-[10px] leading-relaxed tracking-wider text-muted-foreground">
@@ -398,6 +394,12 @@ export function Player() {
           onEnded={() => go(1)}
         />
       </section>
+      <button
+        onClick={() => fileRef.current?.click()}
+        className="add-songs-btn absolute bottom-4 left-1/2 z-20 -translate-x-1/2 rounded-full glass-panel px-5 py-2 text-xs font-extrabold tracking-widest"
+      >
+        + ADD MP3s
+      </button>
     </main>
   );
 }
