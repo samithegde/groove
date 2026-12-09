@@ -7,3 +7,4 @@
 - [x] Give black/red and Walkman themes distinct physical designs without changing Y2K.
 - [x] Recheck the mobile layout, theme controls, and MP3 playback.
 - [x] Add a fullscreen toggle to the player's on-screen menu, working on mobile.
+- [x] Put song adding inside the display as an Add MP3s row; remove the outside button.

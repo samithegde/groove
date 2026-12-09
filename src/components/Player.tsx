@@ -138,8 +138,8 @@ export function Player() {
         setThemeSel((s) => Math.max(0, Math.min(THEME_OPTIONS.length - 1, s + d)));
         return;
       }
-      if (view === "now") { setView("list"); setSel(Math.min(idx, tracks.length + 1)); return; }
-      setSel((s) => Math.max(0, Math.min(tracks.length + 1, s + d)));
+      if (view === "now") { setView("list"); setSel(Math.min(idx + 1, tracks.length + 2)); return; }
+      setSel((s) => Math.max(0, Math.min(tracks.length + 2, s + d)));
     },
     [tracks.length, view, idx],
   );
@@ -151,10 +151,12 @@ export function Player() {
       return;
     }
     if (view === "now") { toggle(); return; }
-    if (sel === tracks.length) { openThemes(); return; }
-    if (sel === tracks.length + 1) { void toggleFullscreen(); return; }
-    if (!tracks.length) return;
-    if (sel === idx && audioRef.current?.src) { void play(); } else { setIdx(sel); setTimeout(() => void play(), 0); }
+    if (sel === 0) { fileRef.current?.click(); return; }
+    if (sel === tracks.length + 1) { openThemes(); return; }
+    if (sel === tracks.length + 2) { void toggleFullscreen(); return; }
+    const track = sel - 1;
+    if (track < 0 || track >= tracks.length) return;
+    if (track === idx && audioRef.current?.src) { void play(); } else { setIdx(track); setTimeout(() => void play(), 0); }
     setView("now");
   }, [view, tracks.length, sel, idx, play, toggle, themeSel, chooseTheme, openThemes, toggleFullscreen]);
 
@@ -299,32 +301,42 @@ export function Player() {
           </div>
           {view === "list" ? (
             <ul className="h-[190px] overflow-y-auto text-xl">
-              {tracks.length === 0 && <li className="px-3 py-2">Add MP3s below the player ✦</li>}
+              <li id="track-0">
+                <button
+                  aria-label="Add MP3s"
+                  onClick={() => { setSel(0); fileRef.current?.click(); }}
+                  className={`flex w-full justify-between gap-2 px-3 py-0.5 text-left ${sel === 0 ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
+                >
+                  <span>Add MP3s</span>
+                  <span aria-hidden>＋</span>
+                </button>
+              </li>
+              {tracks.length === 0 && <li className="px-3 py-1 text-base opacity-70">No songs yet · D on Add MP3s</li>}
               {tracks.map((t, i) => (
-                <li key={t.url} id={`track-${i}`}>
+                <li key={t.url} id={`track-${i + 1}`}>
                   <button
-                    onClick={() => { setSel(i); setIdx(i); setView("now"); setTimeout(() => void play(), 0); }}
-                    className={`flex w-full justify-between gap-2 px-3 py-0.5 text-left ${i === sel ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
+                    onClick={() => { setSel(i + 1); setIdx(i); setView("now"); setTimeout(() => void play(), 0); }}
+                    className={`flex w-full justify-between gap-2 px-3 py-0.5 text-left ${i + 1 === sel ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
                   >
                     <span className="truncate">{t.name}</span>
                     <span>{i === idx && playing ? "♪" : "›"}</span>
                   </button>
                 </li>
               ))}
-              <li id={`track-${tracks.length}`}>
+              <li id={`track-${tracks.length + 1}`}>
                 <button
-                  onClick={openThemes}
-                  className={`flex w-full justify-between gap-2 px-3 py-0.5 text-left ${sel === tracks.length ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
+                  onClick={() => { setSel(tracks.length + 1); openThemes(); }}
+                  className={`flex w-full justify-between gap-2 px-3 py-0.5 text-left ${sel === tracks.length + 1 ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
                 >
                   <span>Themes</span>
                   <span aria-hidden>›</span>
                 </button>
               </li>
-              <li id={`track-${tracks.length + 1}`}>
+              <li id={`track-${tracks.length + 2}`}>
                 <button
                   aria-pressed={full}
-                  onClick={() => { setSel(tracks.length + 1); void toggleFullscreen(); }}
-                  className={`flex w-full justify-between gap-2 px-3 py-0.5 text-left ${sel === tracks.length + 1 ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
+                  onClick={() => { setSel(tracks.length + 2); void toggleFullscreen(); }}
+                  className={`flex w-full justify-between gap-2 px-3 py-0.5 text-left ${sel === tracks.length + 2 ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
                 >
                   <span>{full ? "Exit Fullscreen" : "Fullscreen"}</span>
                   <span aria-hidden>{full ? "●" : "›"}</span>
@@ -394,12 +406,6 @@ export function Player() {
           onEnded={() => go(1)}
         />
       </section>
-      <button
-        onClick={() => fileRef.current?.click()}
-        className="add-songs-btn absolute bottom-4 left-1/2 z-20 -translate-x-1/2 rounded-full glass-panel px-5 py-2 text-xs font-extrabold tracking-widest"
-      >
-        + ADD MP3s
-      </button>
     </main>
   );
 }
