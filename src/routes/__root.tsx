@@ -82,7 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "Glass Tunes 2000" },
+      { title: "groove" },
       { name: "description", content: "A liquid glass Y2K MP3 player" },
       { name: "author", content: "Lovable" },
       { property: "og:title", content: "Glass Tunes 2000" },
@@ -98,7 +98,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Orbitron:wght@500;800&family=VT323&display=swap" },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/groove.png", type: "image/png" },
     ],
   }),
   shellComponent: RootShell,
