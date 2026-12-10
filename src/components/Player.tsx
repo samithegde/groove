@@ -5,6 +5,12 @@ import { enterFullscreen, exitFullscreen, fullscreenActive } from "@/lib/fullscr
 
 type Track = { name: string; url: string };
 type Theme = "y2k" | "midnight" | "walkman";
+type Playlist = { id: string; name: string; urls: string[] };
+type View = "menu" | "music" | "playlists" | "playlist" | "pick" | "themes" | "now";
+type Row = { key: string; label: string; right: string; run: () => void; pressed?: boolean };
+
+const PARENT: Record<View, View> = { menu: "menu", music: "menu", playlists: "menu", themes: "menu", playlist: "playlists", pick: "playlist", now: "menu" };
+const TITLES: Record<View, string> = { menu: "Menu", music: "Music", playlists: "Playlists", playlist: "Playlist", pick: "Add Songs", themes: "Themes", now: "Now Playing" };
 
 const THEME_OPTIONS: Array<{ id: Theme; label: string }> = [
   { id: "y2k", label: "Y2K Glass" },
@@ -29,8 +35,11 @@ export function Player() {
   const [time, setTime] = useState(0);
   const [dur, setDur] = useState(0);
   const [sel, setSel] = useState(0);
-  const [themeSel, setThemeSel] = useState(0);
-  const [view, setView] = useState<"list" | "now" | "themes">("list");
+  const [view, setViewRaw] = useState<View>("menu");
+  const [backTo, setBackTo] = useState<View>("music");
+  const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const [openPl, setOpenPl] = useState<string | null>(null);
+  const [queue, setQueue] = useState<string[] | null>(null);
   const wheelAngle = useRef<number | null>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [toast, setToast] = useState("");
@@ -91,7 +100,7 @@ export function Player() {
 
   const ensureAudioGraph = () => {
     const a = audioRef.current;
-    if (!a || ctxRef.current) return;
+    if (!a || ctxRef.current || typeof AudioContext === "undefined") return;
     const ctx = new AudioContext();
     const src = ctx.createMediaElementSource(a);
     const an = ctx.createAnalyser();
@@ -109,7 +118,8 @@ export function Player() {
     if (!a || !a.src) return;
     ensureAudioGraph();
     await ctxRef.current?.resume();
-    await a.play().catch(() => {});
+    try { await a.play(); } catch { // Autoplay can be blocked; the user can press play.
+    }
   }, []);
 
   const toggle = useCallback(() => {
@@ -122,48 +132,112 @@ export function Player() {
   const go = useCallback(
     (d: number) => {
       if (!tracks.length) return;
-      setIdx((i) => (i + d + tracks.length) % tracks.length);
+      const order = (queue ?? tracks.map((t) => t.url)).filter((u) => tracks.some((t) => t.url === u));
+      if (!order.length) return;
+      setIdx((i) => {
+        const pos = order.indexOf(tracks[i]?.url ?? "");
+        const nextUrl = order[(pos + d + order.length) % order.length] ?? order[0];
+        const n = tracks.findIndex((t) => t.url === nextUrl);
+        return n < 0 ? i : n;
+      });
     },
-    [tracks.length],
+    [tracks, queue],
   );
 
-  const openThemes = useCallback(() => {
-    setThemeSel(Math.max(0, THEME_OPTIONS.findIndex((option) => option.id === theme)));
-    setView("themes");
-  }, [theme]);
+  const setView = useCallback((v: View, at = 0) => { setViewRaw(v); setSel(at); }, []);
+  const back = useCallback(() => {
+    if (view === "now") setView(backTo);
+    else setView(PARENT[view]);
+  }, [view, backTo, setView]);
+
+  const playFrom = useCallback((trackUrl: string, order: string[] | null, from: View) => {
+    const n = tracks.findIndex((t) => t.url === trackUrl);
+    if (n < 0) return;
+    setQueue(order);
+    setBackTo(from);
+    if (n === idx && audioRef.current?.src) void play();
+    else { setIdx(n); setTimeout(() => void play(), 0); }
+    setViewRaw("now");
+  }, [tracks, idx, play]);
+
+  const playlist = playlists.find((p) => p.id === openPl);
+
+  const rows: Row[] = (() => {
+    const nowMark = (u: string) => (current?.url === u && playing ? "♪" : "›");
+    switch (view) {
+      case "menu":
+        return [
+          { key: "music", label: "Music", right: "›", run: () => setView("music") },
+          { key: "playlists", label: "Playlists", right: "›", run: () => setView("playlists") },
+          { key: "themes", label: "Themes", right: "›", run: () => setView("themes", Math.max(0, THEME_OPTIONS.findIndex((o) => o.id === theme))) },
+          { key: "full", label: full ? "Exit Fullscreen" : "Fullscreen", right: full ? "●" : "›", pressed: full, run: () => void toggleFullscreen() },
+        ];
+      case "music":
+        return [
+          { key: "add", label: "Add MP3s", right: "＋", run: () => fileRef.current?.click() },
+          ...tracks.map((t) => ({ key: t.url, label: t.name, right: nowMark(t.url), run: () => playFrom(t.url, null, "music") })),
+        ];
+      case "playlists":
+        return [
+          { key: "new", label: "New Playlist", right: "＋", run: () => {
+            const pl = { id: `${Date.now()}`, name: `Playlist ${playlists.length + 1}`, urls: [] };
+            setPlaylists((ps) => [...ps, pl]);
+            setOpenPl(pl.id);
+            setView("playlist");
+          } },
+          ...playlists.map((p) => ({ key: p.id, label: p.name, right: `${p.urls.length} ›`, run: () => { setOpenPl(p.id); setView("playlist"); } })),
+        ];
+      case "playlist": {
+        if (!playlist) return [];
+        const songs = playlist.urls.map((u) => tracks.find((t) => t.url === u)).filter((t): t is Track => !!t);
+        return [
+          { key: "add", label: "Add Songs", right: "＋", run: () => setView("pick") },
+          ...songs.map((t) => ({ key: t.url, label: t.name, right: nowMark(t.url), run: () => playFrom(t.url, playlist.urls, "playlist") })),
+          { key: "del", label: "Delete Playlist", right: "✕", run: () => {
+            setPlaylists((ps) => ps.filter((p) => p.id !== playlist.id));
+            setOpenPl(null);
+            setView("playlists");
+          } },
+        ];
+      }
+      case "pick":
+        if (!playlist) return [];
+        return tracks.map((t) => {
+          const inPl = playlist.urls.includes(t.url);
+          return { key: t.url, label: t.name, right: inPl ? "✓" : "＋", pressed: inPl, run: () =>
+            setPlaylists((ps) => ps.map((p) => p.id !== playlist.id ? p : { ...p, urls: inPl ? p.urls.filter((u) => u !== t.url) : [...p.urls, t.url] })) };
+        });
+      case "themes":
+        return THEME_OPTIONS.map((o) => ({ key: o.id, label: o.label, right: theme === o.id ? "●" : "›", pressed: theme === o.id, run: () => chooseTheme(o.id) }));
+      default:
+        return [];
+    }
+  })();
 
   const scroll = useCallback(
     (d: number) => {
-      if (view === "themes") {
-        setThemeSel((s) => Math.max(0, Math.min(THEME_OPTIONS.length - 1, s + d)));
+      if (view === "now") {
+        const pos = rows.findIndex((r) => r.key === current?.url);
+        setViewRaw(backTo);
+        setSel(pos >= 0 ? pos : 0);
         return;
       }
-      if (view === "now") { setView("list"); setSel(Math.min(idx + 1, tracks.length + 2)); return; }
-      setSel((s) => Math.max(0, Math.min(tracks.length + 2, s + d)));
+      setSel((s) => Math.max(0, Math.min(rows.length - 1, s + d)));
     },
-    [tracks.length, view, idx],
+    // rows recompute each render; current values are read at call time
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [view, rows.length, backTo, current?.url],
   );
 
   const select = useCallback(() => {
-    if (view === "themes") {
-      const next = THEME_OPTIONS[themeSel];
-      if (next) chooseTheme(next.id);
-      return;
-    }
     if (view === "now") { toggle(); return; }
-    if (sel === 0) { fileRef.current?.click(); return; }
-    if (sel === tracks.length + 1) { openThemes(); return; }
-    if (sel === tracks.length + 2) { void toggleFullscreen(); return; }
-    const track = sel - 1;
-    if (track < 0 || track >= tracks.length) return;
-    if (track === idx && audioRef.current?.src) { void play(); } else { setIdx(track); setTimeout(() => void play(), 0); }
-    setView("now");
-  }, [view, tracks.length, sel, idx, play, toggle, themeSel, chooseTheme, openThemes, toggleFullscreen]);
+    rows[sel]?.run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, sel, rows, toggle]);
 
   useEffect(() => {
-    const id = view === "themes" ? `theme-${themeSel}` : `track-${sel}`;
-    document.getElementById(id)?.scrollIntoView({ block: "nearest" });
-  }, [sel, themeSel, view]);
+    document.getElementById(`row-${sel}`)?.scrollIntoView({ block: "nearest" });
+  }, [sel, view]);
 
   const onWheelMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (wheelAngle.current === null) return;
@@ -208,7 +282,7 @@ export function Player() {
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
       if (k === "w") scroll(-1);
       else if (k === "s") scroll(1);
-      else if (k === "a" || k === "escape" || k === "backspace") setView("list");
+      else if (k === "a" || k === "escape" || k === "backspace") back();
       else if (k === "d" || k === "enter") select();
       else if (k === "m") setMuted((m) => (flash(m ? "SOUND ON" : "MUTED"), !m));
       else if (k === "k" || k === " ") toggle();
@@ -228,7 +302,7 @@ export function Player() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("mousemove", onMove);
     };
-  }, [toggle, go, scroll, select]);
+  }, [toggle, go, scroll, select, back]);
 
   // visualizer
   useEffect(() => {
@@ -296,73 +370,33 @@ export function Player() {
         )}
         <div className="lcd-screen relative h-[230px] w-full overflow-hidden rounded-2xl border-4 border-[var(--glass-edge)]" style={{ transform: "translateZ(30px)" }}>
           <div className="flex items-center justify-between border-b border-[var(--lcd-glow)]/40 px-3 py-1 text-lg">
-            <span>{view === "list" ? "Songs" : view === "themes" ? "Themes" : "Now Playing"}</span>
+            <span className="truncate">{view === "playlist" || view === "pick" ? (playlist?.name ?? TITLES[view]) : TITLES[view]}</span>
             <span>{playing ? "▶" : "❚❚"} {muted ? "MUTE" : `${Math.round(volume * 100)}%`}</span>
           </div>
-          {view === "list" ? (
-            <ul className="h-[190px] overflow-y-auto text-xl">
-              <li id="track-0">
-                <button
-                  aria-label="Add MP3s"
-                  onClick={() => { setSel(0); fileRef.current?.click(); }}
-                  className={`flex w-full justify-between gap-2 px-3 py-0.5 text-left ${sel === 0 ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
-                >
-                  <span>Add MP3s</span>
-                  <span aria-hidden>＋</span>
-                </button>
-              </li>
-              {tracks.length === 0 && <li className="px-3 py-1 text-base opacity-70">No songs yet · D on Add MP3s</li>}
-              {tracks.map((t, i) => (
-                <li key={t.url} id={`track-${i + 1}`}>
+          {view !== "now" ? (
+            <ul className="h-[190px] overflow-y-auto text-xl" aria-label={TITLES[view]}>
+              {rows.map((r, i) => (
+                <li key={r.key} id={`row-${i}`}>
                   <button
-                    onClick={() => { setSel(i + 1); setIdx(i); setView("now"); setTimeout(() => void play(), 0); }}
-                    className={`flex w-full justify-between gap-2 px-3 py-0.5 text-left ${i + 1 === sel ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
+                    aria-label={r.label}
+                    {...(r.pressed !== undefined ? { "aria-pressed": r.pressed } : {})}
+                    {...(view === "themes" ? { "data-theme-choice": r.key } : {})}
+                    onClick={() => { setSel(i); r.run(); }}
+                    className={`flex w-full justify-between gap-2 px-3 py-0.5 text-left ${i === sel ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
                   >
-                    <span className="truncate">{t.name}</span>
-                    <span>{i === idx && playing ? "♪" : "›"}</span>
+                    <span className="truncate">{r.label}</span>
+                    <span aria-hidden className="shrink-0">{r.right}</span>
                   </button>
                 </li>
               ))}
-              <li id={`track-${tracks.length + 1}`}>
-                <button
-                  onClick={() => { setSel(tracks.length + 1); openThemes(); }}
-                  className={`flex w-full justify-between gap-2 px-3 py-0.5 text-left ${sel === tracks.length + 1 ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
-                >
-                  <span>Themes</span>
-                  <span aria-hidden>›</span>
-                </button>
-              </li>
-              <li id={`track-${tracks.length + 2}`}>
-                <button
-                  aria-pressed={full}
-                  onClick={() => { setSel(tracks.length + 2); void toggleFullscreen(); }}
-                  className={`flex w-full justify-between gap-2 px-3 py-0.5 text-left ${sel === tracks.length + 2 ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
-                >
-                  <span>{full ? "Exit Fullscreen" : "Fullscreen"}</span>
-                  <span aria-hidden>{full ? "●" : "›"}</span>
-                </button>
-              </li>
-            </ul>
-          ) : view === "themes" ? (
-            <ul className="h-[190px] overflow-y-auto pt-2 text-xl" aria-label="Player themes">
-              {THEME_OPTIONS.map((option, i) => (
-                <li key={option.id} id={`theme-${i}`}>
-                  <button
-                    data-theme-choice={option.id}
-                    aria-pressed={theme === option.id}
-                    onClick={() => { setThemeSel(i); chooseTheme(option.id); }}
-                    className={`flex w-full justify-between gap-2 px-3 py-2 text-left ${i === themeSel ? "bg-[var(--lcd-glow)] text-[var(--lcd)] [text-shadow:none]" : ""}`}
-                  >
-                    <span>{option.label}</span>
-                    <span aria-hidden>{theme === option.id ? "●" : "›"}</span>
-                  </button>
-                </li>
-              ))}
-              <li className="px-3 pt-3 text-center text-base">D select · A back</li>
+              {view === "music" && tracks.length === 0 && <li className="px-3 py-1 text-base opacity-70">No songs yet · D on Add MP3s</li>}
+              {view === "playlists" && playlists.length === 0 && <li className="px-3 py-1 text-base opacity-70">No playlists yet</li>}
+              {view === "pick" && tracks.length === 0 && <li className="px-3 py-1 text-base opacity-70">Add MP3s in Music first</li>}
+              {view === "pick" && <li className="px-3 pt-2 text-center text-base">D toggle · A done</li>}
             </ul>
           ) : (
             <div className="px-3 pt-1">
-              <div className="text-center text-base">{idx + 1} of {tracks.length}</div>
+              <div className="text-center text-base">{(() => { const order = queue ?? tracks.map((t) => t.url); return `${order.indexOf(current?.url ?? "") + 1} of ${order.length}`; })()}</div>
               <div className="h-7 overflow-hidden whitespace-nowrap text-2xl"><div className="marquee inline-block">{current?.name ?? "—"}</div></div>
               <canvas ref={canvasRef} width={260} height={70} className="h-[70px] w-full" />
               <input aria-label="Seek" type="range" min={0} max={dur || 0} step={0.1} value={time}
@@ -384,7 +418,7 @@ export function Player() {
           onPointerLeave={() => (wheelAngle.current = null)}
           onWheel={(e) => scroll(e.deltaY > 0 ? 1 : -1)}
         >
-          <button aria-label="Menu" onClick={() => setView("list")} className="absolute left-1/2 top-3 -translate-x-1/2 px-3 text-xs font-extrabold tracking-widest text-primary">MENU</button>
+          <button aria-label="Menu" onClick={back} className="absolute left-1/2 top-3 -translate-x-1/2 px-3 text-xs font-extrabold tracking-widest text-primary">MENU</button>
           <button aria-label="Previous" onClick={() => go(-1)} className="absolute left-3 top-1/2 -translate-y-1/2 px-2 text-lg text-primary">⏮</button>
           <button aria-label="Next" onClick={() => go(1)} className="absolute right-3 top-1/2 -translate-y-1/2 px-2 text-lg text-primary">⏭</button>
           <button aria-label={playing ? "Pause" : "Play"} onClick={toggle} className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 text-lg text-primary">▶❚❚</button>

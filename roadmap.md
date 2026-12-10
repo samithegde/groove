@@ -8,3 +8,4 @@
 - [x] Recheck the mobile layout, theme controls, and MP3 playback.
 - [x] Add a fullscreen toggle to the player's on-screen menu, working on mobile.
 - [x] Put song adding inside the display as an Add MP3s row; remove the outside button.
+- [x] Add playlists and split Music into its own menu.
