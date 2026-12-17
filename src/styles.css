@@ -293,6 +293,24 @@ body { background: radial-gradient(circle at 20% 20%, var(--sky-3), transparent 
   display: none;
 }
 
+:root {
+  --sticker-shadow: oklch(0.18 0.025 220 / 0.4);
+}
+
+.player-sticker {
+  position: absolute;
+  right: 10px;
+  bottom: 78px;
+  z-index: 20;
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  transform: translateZ(32px) rotate(-12deg);
+  filter: drop-shadow(1px 3px 2px var(--sticker-shadow));
+}
+
 /* Modern black/red: slim angular slab with a red accent rail */
 .player-stage[data-theme="midnight"] .ipod-front,
 .player-stage[data-theme="midnight"] .ipod-slab,

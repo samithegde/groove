@@ -427,6 +427,15 @@ export function Player() {
 
         <input ref={fileRef} type="file" accept=".mp3,audio/mpeg" multiple hidden onChange={(e) => onFiles(e.target.files)} />
 
+        <img
+          src="/groove.png"
+          alt="Groove logo sticker"
+          width={46}
+          height={46}
+          draggable={false}
+          className="player-sticker"
+        />
+
         <p className="mt-3 text-center text-[10px] leading-relaxed tracking-wider text-muted-foreground">
           W/S scroll · D or Enter select · A or Esc back · K or Space pause · M mute · ↑↓ vol · ←→ skip · spin the wheel
         </p>
