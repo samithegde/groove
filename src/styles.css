@@ -299,16 +299,42 @@ body { background: radial-gradient(circle at 20% 20%, var(--sky-3), transparent 
 
 .player-sticker {
   position: absolute;
-  right: 10px;
-  bottom: 78px;
+  right: 22px;
+  top: 270px;
   z-index: 20;
-  width: 46px;
-  height: 46px;
+  width: 40px;
+  height: 40px;
   object-fit: contain;
   pointer-events: none;
   user-select: none;
-  transform: translateZ(32px) rotate(-12deg);
-  filter: drop-shadow(1px 3px 2px var(--sticker-shadow));
+  transform: translateZ(3px) rotate(8deg);
+  filter: drop-shadow(0 2px 1px var(--sticker-shadow));
+}
+
+.player-stage[data-theme="midnight"] .player-sticker {
+  top: 282px;
+  right: 18px;
+}
+
+.player-stage[data-theme="walkman"] .player-sticker {
+  top: 6px;
+  right: 104px;
+  width: 26px;
+  height: 26px;
+}
+
+.player-stage.is-fullscreen .player-sticker {
+  top: auto;
+  bottom: 235px;
+}
+
+.player-stage.is-fullscreen[data-theme="midnight"] .player-sticker {
+  bottom: 215px;
+}
+
+.player-stage.is-fullscreen[data-theme="walkman"] .player-sticker {
+  top: 6px;
+  bottom: auto;
 }
 
 /* Modern black/red: slim angular slab with a red accent rail */
